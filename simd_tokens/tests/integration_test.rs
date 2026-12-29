@@ -919,3 +919,50 @@ mod utils_tests {
         .is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Features implied by a token's fields
+// ---------------------------------------------------------------------------
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[gtest]
+fn test_token_proves_implied_x86_features() {
+    #[derive(Copy, Clone, SimdToken)]
+    struct JustAvx2(simd_tokens::x86::Avx2);
+
+    #[simd_entry]
+    #[target_feature(enable = "sse4.1,avx")]
+    fn kernel(token: impl SimdToken) -> i32 {
+        42
+    }
+
+    expect_eq!(JustAvx2::try_new().is_some(), simd_tokens::x86::Avx2::try_new().is_some());
+    if let Some(token) = JustAvx2::try_new() {
+        expect_eq!(kernel(token), 42);
+    }
+    // Tokens can also be built from witnesses, which prove the same features.
+    if let Some(avx2) = simd_tokens::x86::Avx2::try_new() {
+        expect_eq!(kernel(JustAvx2(avx2)), 42);
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[gtest]
+fn test_token_proves_implied_aarch64_features() {
+    #[derive(Copy, Clone, SimdToken)]
+    struct JustDotprod(simd_tokens::aarch64::Dotprod);
+
+    #[simd_entry]
+    #[target_feature(enable = "neon")]
+    fn kernel(token: impl SimdToken) -> i32 {
+        42
+    }
+
+    expect_eq!(
+        JustDotprod::try_new().is_some(),
+        simd_tokens::aarch64::Dotprod::try_new().is_some()
+    );
+    if let Some(token) = JustDotprod::try_new() {
+        expect_eq!(kernel(token), 42);
+    }
+}

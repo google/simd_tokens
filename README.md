@@ -206,10 +206,12 @@ fn encrypt(blocks: &mut [[u8; 32]], token: impl SimdToken) {
 }
 ```
 
-Note that `#[simd_entry]` checks every feature listed in
-`#[target_feature(enable = "...")]` literally without expanding implied
-features, so a custom token must include a witness field for every feature named
-in `#[target_feature(enable = "...")]` on the functions it is passed to.
+A custom token also proves the features that its fields imply, using the same
+rules as `rustc`. For example, a token with only an `Avx2` field can be passed
+to a kernel that enables `sse4.1` or `avx`. Features that are commonly found
+together but not implied, such as `avx2` and `fma`, each need their own field.
+`Aes` and `Sm4` exist on both x86 and AArch64, so a token with only those fields
+must name the module (`x86::Aes`, not `Aes`) to prove the implied features.
 
 ### Dispatch Example
 
