@@ -15,6 +15,20 @@ use crate::SimdToken;
 #[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
 pub struct NeonToken(Neon);
 
+/// Proof that NEON + Dot Product are available.
+///
+/// Unlike [`NeonDotprodToken`], this does not require RDM, FP16, AES, or SHA2.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
+pub struct NeonDotprodMinimalToken(Neon, Dotprod);
+
+/// Proof that NEON + Dot Product + Int8 Matrix Multiply are available.
+///
+/// Unlike [`NeonI8mmToken`], this does not require the crypto, FP16, BF16, or
+/// other v8.6-A extensions. It includes Dot Product, which `i8mm` does not imply,
+/// so that it can also be passed to `dotprod` kernels.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
+pub struct NeonI8mmMinimalToken(Neon, Dotprod, I8mm);
+
 /// Proof that NEON + Dot Product (and v8.2-A SIMD extensions) are available.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
 pub struct NeonDotprodToken(Neon, Rdm, Dotprod, Fp16, Aes, Sha2);

@@ -69,9 +69,10 @@ pub(crate) mod tokens;
 
 #[allow(deprecated)]
 pub use tokens::{
-    Arm64V1Token, Arm64V2Token, Arm64V3Token, Avx2Token, Avx512Token, NeonDotprodToken,
-    NeonI8mmToken, NeonToken, ScalarToken, Sse2Token, Sse42Token, X64V1Token, X64V2Token,
-    X64V3Token, X64V4Token,
+    Arm64V1Token, Arm64V2Token, Arm64V3Token, Avx2MinimalToken, Avx2Token, Avx512Token,
+    NeonDotprodMinimalToken, NeonDotprodToken, NeonI8mmMinimalToken, NeonI8mmToken, NeonToken,
+    ScalarToken, Sse2Token, Sse41Token, Sse42Token, Ssse3Token, X64V1Token, X64V2Token, X64V3Token,
+    X64V4Token,
 };
 
 /// Trait for SIMD capability tokens.
