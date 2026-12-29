@@ -919,3 +919,16 @@ mod utils_tests {
         .is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// 32-bit Arm witnesses exist everywhere but are only available on 32-bit Arm
+// ---------------------------------------------------------------------------
+
+#[cfg(not(target_arch = "arm"))]
+#[gtest]
+fn test_arm_token_unavailable_on_other_architectures() {
+    #[derive(Copy, Clone, SimdToken)]
+    struct ArmNeon(simd_tokens::arm::Neon, simd_tokens::arm::V7);
+
+    expect_true!(ArmNeon::try_new().is_none());
+}

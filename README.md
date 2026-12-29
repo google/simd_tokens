@@ -179,12 +179,23 @@ the previous levels for that architecture.
 | `NeonDotprodToken` | `rdm`, `dotprod`, `fp16`, `aes`, `sha2` |
 | `NeonI8mmToken`    | `fhm`, `fcma`, `sha3`, `i8mm`, `bf16`   |
 
+**32-bit Arm**
+
+| Token       | Features Added |
+| :---------- | :------------- |
+| `NeonToken` | `neon`, `v7`   |
+
 <!-- mdformat on -->
+
+Tokens for 32-bit Arm are detected at compile time only and need nightly Rust,
+because the language features and `std` macro they rely on are unstable. On
+stable Rust, `NeonToken::try_new()` returns `None` there.
 
 ### Custom Tokens
 
-Individual CPU feature witness types live in `simd_tokens::x86` and
-`simd_tokens::aarch64` (for example `x86::Avx512vbmi` or `aarch64::Sha3`).
+Individual CPU feature witness types live in `simd_tokens::x86`,
+`simd_tokens::aarch64`, and `simd_tokens::arm` (for example `x86::Avx512vbmi`,
+`aarch64::Sha3`, or `arm::V7`).
 
 When a kernel needs a combination of features not covered by the predefined
 tokens, derive `SimdToken` on a tuple struct containing those feature witness

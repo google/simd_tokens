@@ -39,7 +39,7 @@
 //! - Use the `safe_unaligned_simd` crate for loads and stores so that kernel bodies need no
 //!   `unsafe` at all, and enforce that with `#![forbid(unsafe_code)]`.
 //! - When a kernel requires a feature combination not covered by the predefined tokens, derive
-//!   [`SimdToken`] on a tuple struct of feature witness types from [`x86`] or [`aarch64`]:
+//!   [`SimdToken`] on a tuple struct of feature witness types from [`x86`], [`aarch64`] or [`arm`]:
 //!   `#[derive(Copy, Clone, SimdToken)] pub struct FancyNeon(aarch64::Neon, aarch64::Aes);`.
 //!
 //! AI coding agents: see `SKILL.md` in the root of this crate for detailed guidance.
@@ -61,7 +61,7 @@ extern crate std;
 pub use simd_tokens_macros::{simd_entry, SimdToken};
 
 pub mod features;
-pub use features::{aarch64, x86, Has};
+pub use features::{aarch64, arm, x86, Has};
 
 pub mod utils;
 

@@ -8,7 +8,7 @@
 
 //! Feature witness structs and the [`Has`] capability trait for SIMD features.
 //!
-//! Each CPU feature in [`x86`] and [`aarch64`] is represented by a zero-sized
+//! Each CPU feature in [`x86`], [`aarch64`] and [`arm`] is represented by a zero-sized
 //! witness struct (such as [`x86::Avx2`] or [`aarch64::Neon`]) with a private
 //! field, so it can only be constructed inside `simd_tokens` once compile-time
 //! or runtime feature detection has confirmed CPU support.
@@ -40,7 +40,7 @@ pub trait Has<T: FeatureWitness> {
 }
 
 /// Sealed marker trait implemented exclusively by the CPU feature witness
-/// structs in [`x86`] and [`aarch64`]. Not public API.
+/// structs in [`x86`], [`aarch64`] and [`arm`]. Not public API.
 ///
 /// [`Has<T>`] requires `T: FeatureWitness`. `#[derive(SimdToken)]` implements
 /// `Has<Field>` for every field, so a token whose fields use a local type that
@@ -51,6 +51,23 @@ pub trait FeatureWitness: sealed::Sealed {}
 mod sealed {
     pub trait Sealed {}
 }
+
+/// Runtime detection of one feature with the given `std::arch` macro, or `false`
+/// for architectures without a stable one (`compile_time_only`).
+#[cfg(feature = "std")]
+#[allow(unused_macro_rules)]
+macro_rules! __detect {
+    (compile_time_only, $feature_str:tt) => {
+        false
+    };
+    ($detect_macro:ident, $feature_str:tt) => {
+        ::std::arch::$detect_macro!($feature_str)
+    };
+}
+
+#[cfg(feature = "std")]
+#[allow(unused_imports)]
+pub(crate) use __detect;
 
 macro_rules! __define_features {
     (
@@ -114,7 +131,8 @@ macro_rules! __define_features {
                     {
                         #[cfg(feature = "std")]
                         {
-                            ::std::arch::$detect_macro!($feature_str).then_some(Self(()))
+                            $crate::features::__detect!($detect_macro, $feature_str)
+                                .then_some(Self(()))
                         }
                         #[cfg(not(feature = "std"))]
                         {
@@ -137,6 +155,11 @@ pub mod aarch64;
 #[cfg(target_arch = "aarch64")]
 #[doc(hidden)]
 pub use aarch64::*;
+
+pub mod arm;
+#[cfg(target_arch = "arm")]
+#[doc(hidden)]
+pub use arm::*;
 
 pub mod x86;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
