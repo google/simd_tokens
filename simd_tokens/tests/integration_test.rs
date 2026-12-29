@@ -765,3 +765,157 @@ mod custom_tokens {
         }
     }
 }
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[forbid(unsafe_code)]
+mod utils_tests {
+    use googletest::prelude::*;
+    use simd_tokens::utils;
+
+    const LENGTHS: &[usize] = &[0, 1, 2, 3, 7, 15, 16, 17, 31, 32, 63, 64, 65, 255, 257, 4099];
+    const OFFSETS: &[usize] = &[0, 1, 2, 3, 5, 7];
+
+    #[gtest]
+    fn test_rep_movsb_sizes_and_offsets() {
+        utils::rep_movsb(&mut [], &[]);
+
+        const GUARD: usize = 8;
+        const SENTINEL: u8 = 0xA5;
+        for &len in LENGTHS {
+            let src_buf: Vec<u8> =
+                (0..len + GUARD + 8).map(|i| ((i * 131 + 17) & 0xFF) as u8).collect();
+            for &src_off in OFFSETS {
+                for &dst_off in OFFSETS {
+                    let mut dst_buf = vec![SENTINEL; GUARD + dst_off + len + GUARD];
+                    let src = &src_buf[src_off..src_off + len];
+                    let dst = &mut dst_buf[GUARD + dst_off..GUARD + dst_off + len];
+                    utils::rep_movsb(dst, src);
+
+                    expect_that!(&dst_buf[..GUARD + dst_off], each(eq(&SENTINEL)));
+                    expect_eq!(&dst_buf[GUARD + dst_off..GUARD + dst_off + len], src);
+                    expect_that!(&dst_buf[GUARD + dst_off + len..], each(eq(&SENTINEL)));
+                }
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_rep_movsb_u16() {
+        utils::rep_movsb_u16(&mut [], &[]);
+
+        const GUARD: usize = 4;
+        const SENTINEL: u16 = 0xA55A;
+        for &len in LENGTHS {
+            let src: Vec<u16> = (0..len).map(|i| ((i * 0x1337 + 0x42) & 0xFFFF) as u16).collect();
+            let mut dst_buf = vec![SENTINEL; GUARD + len + GUARD];
+            utils::rep_movsb_u16(&mut dst_buf[GUARD..GUARD + len], &src);
+
+            expect_that!(&dst_buf[..GUARD], each(eq(&SENTINEL)));
+            expect_eq!(&dst_buf[GUARD..GUARD + len], src.as_slice());
+            expect_that!(&dst_buf[GUARD + len..], each(eq(&SENTINEL)));
+        }
+    }
+
+    #[gtest]
+    fn test_rep_movsb_u32() {
+        utils::rep_movsb_u32(&mut [], &[]);
+
+        const GUARD: usize = 4;
+        const SENTINEL: u32 = 0xDEAD_BEEF;
+        for &len in LENGTHS {
+            let src: Vec<u32> =
+                (0..len).map(|i| (i as u32).wrapping_mul(0x9E37_79B9) ^ 0x1234_5678).collect();
+            let mut dst_buf = vec![SENTINEL; GUARD + len + GUARD];
+            utils::rep_movsb_u32(&mut dst_buf[GUARD..GUARD + len], &src);
+
+            expect_that!(&dst_buf[..GUARD], each(eq(&SENTINEL)));
+            expect_eq!(&dst_buf[GUARD..GUARD + len], src.as_slice());
+            expect_that!(&dst_buf[GUARD + len..], each(eq(&SENTINEL)));
+        }
+    }
+
+    #[gtest]
+    fn test_rep_stosb() {
+        utils::rep_stosb(&mut [], 0x7E);
+
+        const GUARD: usize = 8;
+        const SENTINEL: u8 = 0xA5;
+        for &len in LENGTHS {
+            for &off in OFFSETS {
+                let mut buf = vec![SENTINEL; GUARD + off + len + GUARD];
+                utils::rep_stosb(&mut buf[GUARD + off..GUARD + off + len], 0x3C);
+
+                expect_that!(&buf[..GUARD + off], each(eq(&SENTINEL)));
+                expect_that!(&buf[GUARD + off..GUARD + off + len], each(eq(&0x3C)));
+                expect_that!(&buf[GUARD + off + len..], each(eq(&SENTINEL)));
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_rep_stosw_aligned_and_unaligned() {
+        utils::rep_stosw(&mut [], 0x1234);
+
+        const GUARD: usize = 8;
+        const SENTINEL: u8 = 0xA5;
+        let value: u16 = 0x1234;
+        let expected_bytes = value.to_ne_bytes();
+        for &len in LENGTHS {
+            for off in 0..4 {
+                let mut buf = vec![SENTINEL; GUARD + off + len * 2 + GUARD];
+                let (chunks, rem) = buf[GUARD + off..GUARD + off + len * 2].as_chunks_mut::<2>();
+                expect_eq!(rem.len(), 0);
+                utils::rep_stosw(chunks, value);
+
+                expect_that!(&buf[..GUARD + off], each(eq(&SENTINEL)));
+                for chunk in buf[GUARD + off..GUARD + off + len * 2].as_chunks::<2>().0 {
+                    expect_eq!(chunk, &expected_bytes);
+                }
+                expect_that!(&buf[GUARD + off + len * 2..], each(eq(&SENTINEL)));
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_rep_stosd_aligned_and_unaligned() {
+        utils::rep_stosd(&mut [], 0x1234_5678);
+
+        const GUARD: usize = 8;
+        const SENTINEL: u8 = 0xA5;
+        let value: u32 = 0x1234_5678;
+        let expected_bytes = value.to_ne_bytes();
+        for &len in LENGTHS {
+            for off in 0..8 {
+                let mut buf = vec![SENTINEL; GUARD + off + len * 4 + GUARD];
+                let (chunks, rem) = buf[GUARD + off..GUARD + off + len * 4].as_chunks_mut::<4>();
+                expect_eq!(rem.len(), 0);
+                utils::rep_stosd(chunks, value);
+
+                expect_that!(&buf[..GUARD + off], each(eq(&SENTINEL)));
+                for chunk in buf[GUARD + off..GUARD + off + len * 4].as_chunks::<4>().0 {
+                    expect_eq!(chunk, &expected_bytes);
+                }
+                expect_that!(&buf[GUARD + off + len * 4..], each(eq(&SENTINEL)));
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_rep_movsb_length_mismatch_panics() {
+        expect_true!(std::panic::catch_unwind(|| {
+            let mut dst = [0u8; 4];
+            utils::rep_movsb(&mut dst, &[1u8; 3]);
+        })
+        .is_err());
+        expect_true!(std::panic::catch_unwind(|| {
+            let mut dst = [0u16; 4];
+            utils::rep_movsb_u16(&mut dst, &[1u16; 5]);
+        })
+        .is_err());
+        expect_true!(std::panic::catch_unwind(|| {
+            let mut dst = [0u32; 2];
+            utils::rep_movsb_u32(&mut dst, &[1u32; 3]);
+        })
+        .is_err());
+    }
+}

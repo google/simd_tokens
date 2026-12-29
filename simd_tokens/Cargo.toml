@@ -24,6 +24,12 @@ default = ["std"]
 # Enables runtime CPU feature detection in `try_new()`. Without it, tokens can
 # only be obtained for features that are enabled at compile time.
 std = []
+# Disables inline assembly in `utils` (falling back to `slice::copy_from_slice`
+# and `slice::fill`) so MemorySanitizer can track writes into uninitialized
+# destination buffers without false positives. Once `cfg(sanitize = "memory")`
+# (`cfg_sanitize`, rust-lang/rust#39699) is stabilized, this feature can be
+# replaced with that check.
+msan = []
 
 [dependencies]
 # Exact pin: the macro emits paths into this crate's internal API surface.
