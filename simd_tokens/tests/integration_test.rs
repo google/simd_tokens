@@ -919,3 +919,98 @@ mod utils_tests {
         .is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Minimal predefined tokens
+// ---------------------------------------------------------------------------
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[gtest]
+fn test_minimal_x86_tokens() {
+    use simd_tokens::{
+        Avx2MinimalToken, Avx2Token, NeonDotprodMinimalToken, Sse41Token, Ssse3Token,
+    };
+    use std::arch::is_x86_feature_detected as detected;
+
+    #[simd_entry]
+    #[target_feature(enable = "sse,sse2,sse3,ssse3")]
+    fn needs_ssse3(token: impl SimdToken) -> bool {
+        true
+    }
+    #[simd_entry]
+    #[target_feature(enable = "sse,sse2,sse3,ssse3,sse4.1")]
+    fn needs_sse41(token: impl SimdToken) -> bool {
+        true
+    }
+    #[simd_entry]
+    #[target_feature(enable = "sse,sse2,sse3,ssse3,sse4.1,sse4.2,avx,avx2")]
+    fn needs_avx2(token: impl SimdToken) -> bool {
+        true
+    }
+
+    // Check every feature, as a VM may mask an older one and still report AVX2.
+    let ssse3 = detected!("sse") && detected!("sse2") && detected!("sse3") && detected!("ssse3");
+    let sse41 = ssse3 && detected!("sse4.1");
+    let avx2 = sse41 && detected!("sse4.2") && detected!("avx") && detected!("avx2");
+    expect_eq!(Ssse3Token::try_new().is_some(), ssse3);
+    expect_eq!(Sse41Token::try_new().is_some(), sse41);
+    expect_eq!(Avx2MinimalToken::try_new().is_some(), avx2);
+    expect_true!(NeonDotprodMinimalToken::try_new().is_none());
+
+    // Any CPU that satisfies the full level also satisfies the minimal token.
+    if Avx2Token::try_new().is_some() {
+        expect_true!(Avx2MinimalToken::try_new().is_some());
+    }
+    // Wider tokens are accepted by narrower kernels.
+    if let Some(token) = Ssse3Token::try_new() {
+        expect_true!(needs_ssse3(token));
+    }
+    if let Some(token) = Sse41Token::try_new() {
+        expect_true!(needs_ssse3(token) && needs_sse41(token));
+    }
+    if let Some(token) = Avx2MinimalToken::try_new() {
+        expect_true!(needs_ssse3(token) && needs_sse41(token) && needs_avx2(token));
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[gtest]
+fn test_minimal_aarch64_tokens() {
+    use simd_tokens::{
+        Avx2MinimalToken, NeonDotprodMinimalToken, NeonDotprodToken, NeonI8mmMinimalToken,
+        NeonI8mmToken,
+    };
+    use std::arch::is_aarch64_feature_detected as detected;
+
+    #[simd_entry]
+    #[target_feature(enable = "neon,dotprod")]
+    fn needs_dotprod(token: impl SimdToken) -> bool {
+        true
+    }
+    #[simd_entry]
+    #[target_feature(enable = "neon,dotprod,i8mm")]
+    fn needs_i8mm(token: impl SimdToken) -> bool {
+        true
+    }
+
+    let dotprod = detected!("neon") && detected!("dotprod");
+    let i8mm = dotprod && detected!("i8mm");
+    expect_eq!(NeonDotprodMinimalToken::try_new().is_some(), dotprod);
+    expect_eq!(NeonI8mmMinimalToken::try_new().is_some(), i8mm);
+    expect_true!(Avx2MinimalToken::try_new().is_none());
+
+    // Any CPU that satisfies the full level also satisfies the minimal token.
+    if NeonDotprodToken::try_new().is_some() {
+        expect_true!(NeonDotprodMinimalToken::try_new().is_some());
+    }
+    if NeonI8mmToken::try_new().is_some() {
+        expect_true!(NeonI8mmMinimalToken::try_new().is_some());
+    }
+    // Wider tokens are accepted by narrower kernels.
+    if let Some(token) = NeonDotprodMinimalToken::try_new() {
+        expect_true!(needs_dotprod(token));
+    }
+    if let Some(token) = NeonI8mmMinimalToken::try_new() {
+        expect_true!(needs_dotprod(token) && needs_i8mm(token));
+    }
+}

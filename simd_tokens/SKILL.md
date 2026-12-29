@@ -299,6 +299,10 @@ based on whether the helper calls SIMD intrinsics:
 -   **x86 / x86-64**: `Sse2Token` (v1) ⊂ `Sse42Token` (v2) ⊂ `Avx2Token` (v3) ⊂
     `Avx512Token` (v4)
 -   **AArch64**: `NeonToken` ⊂ `NeonDotprodToken` ⊂ `NeonI8mmToken`
+-   **Minimal tokens**: `Ssse3Token`, `Sse41Token`, `Avx2MinimalToken`,
+    `NeonDotprodMinimalToken`, and `NeonI8mmMinimalToken` leave out the extra
+    features that the level tokens bundle in (for example FMA, BMI, and AES).
+    Prefer them when a kernel does not need those extras
 -   **Fallback**: `ScalarToken` (always succeeds; use with
     `#[simd_entry(allow_no_target_features)]`)
 -   **Custom tokens**: Individual feature witness types live in

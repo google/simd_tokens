@@ -179,6 +179,22 @@ the previous levels for that architecture.
 | `NeonDotprodToken` | `rdm`, `dotprod`, `fp16`, `aes`, `sha2` |
 | `NeonI8mmToken`    | `fhm`, `fcma`, `sha3`, `i8mm`, `bf16`   |
 
+**Minimal tokens**
+
+These require only the features listed here, without the extras that the level
+tokens above bundle in. Use them when a kernel does not need those extras. They
+are not part of the levels: for example, `Avx2MinimalToken` does not prove
+`popcnt`, which `Sse42Token` does. `NeonI8mmMinimalToken` includes `dotprod` so
+that it can also be passed to `dotprod` kernels.
+
+| Token                     | Features |
+| :------------------------ | :------- |
+| `Ssse3Token`              | `sse`, `sse2`, `sse3`, `ssse3`                                          |
+| `Sse41Token`              | `sse`, `sse2`, `sse3`, `ssse3`, `sse4.1`                                |
+| `Avx2MinimalToken`        | `sse`, `sse2`, `sse3`, `ssse3`, `sse4.1`, `sse4.2`, `avx`, `avx2`       |
+| `NeonDotprodMinimalToken` | `neon`, `dotprod`                                                       |
+| `NeonI8mmMinimalToken`    | `neon`, `dotprod`, `i8mm`                                               |
+
 <!-- mdformat on -->
 
 ### Custom Tokens

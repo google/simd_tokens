@@ -18,9 +18,25 @@ use crate::SimdToken;
 #[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
 pub struct Sse2Token(Sse, Sse2);
 
+/// Proof that SSSE3 and the SSE levels below it are available.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
+pub struct Ssse3Token(Sse, Sse2, Sse3, Ssse3);
+
+/// Proof that SSE4.1 and the SSE levels below it are available.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
+pub struct Sse41Token(Sse, Sse2, Sse3, Ssse3, Sse41);
+
 /// Proof that SSE4.2 + POPCNT are available (x86-64-v2 level).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
 pub struct Sse42Token(Sse, Sse2, Sse3, Ssse3, Sse41, Sse42, Popcnt, Cmpxchg16b);
+
+/// Proof that AVX2 and the SSE/AVX levels below it are available.
+///
+/// Unlike [`Avx2Token`], this does not require FMA, BMI1/2, F16C, AES, or the
+/// other x86-64-v3 extras, so kernels that only use AVX2 also run on CPUs and
+/// virtual machines that lack or mask those features.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
+pub struct Avx2MinimalToken(Sse, Sse2, Sse3, Ssse3, Sse41, Sse42, Avx, Avx2);
 
 /// Proof that x86-64-v3 (AVX2 + FMA + BMI1/2 + F16C + LZCNT) + PCLMULQDQ + AES are available.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, SimdToken)]
