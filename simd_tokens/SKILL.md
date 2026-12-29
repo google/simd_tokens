@@ -299,16 +299,19 @@ based on whether the helper calls SIMD intrinsics:
 -   **x86 / x86-64**: `Sse2Token` (v1) ⊂ `Sse42Token` (v2) ⊂ `Avx2Token` (v3) ⊂
     `Avx512Token` (v4)
 -   **AArch64**: `NeonToken` ⊂ `NeonDotprodToken` ⊂ `NeonI8mmToken`
+-   **32-bit Arm**: `NeonToken` only, for kernels that enable `neon,v7`. It
+    needs nightly Rust and a build with NEON enabled; otherwise `try_new()`
+    returns `None`
 -   **Fallback**: `ScalarToken` (always succeeds; use with
     `#[simd_entry(allow_no_target_features)]`)
 -   **Custom tokens**: Individual feature witness types live in
-    `simd_tokens::x86` and `simd_tokens::aarch64` (e.g. `x86::Avx512vbmi`,
-    `aarch64::Sha3`). For combinations not covered by predefined tiers, derive
-    `SimdToken` on a tuple struct without `unsafe` (include every feature listed
-    in `#[target_feature(enable = "...")]`, as implied features are not expanded
-    automatically; `#[derive(SimdToken)]` implements `Debug` automatically, so
-    do not also derive `Debug`, while `PartialEq, Eq, Hash` can optionally be
-    derived alongside `Copy, Clone`):
+    `simd_tokens::x86`, `simd_tokens::aarch64`, and `simd_tokens::arm` (e.g.
+    `x86::Avx512vbmi`, `aarch64::Sha3`). For combinations not covered by
+    predefined tiers, derive `SimdToken` on a tuple struct without `unsafe`
+    (include every feature listed in `#[target_feature(enable = "...")]`, as
+    implied features are not expanded automatically; `#[derive(SimdToken)]`
+    implements `Debug` automatically, so do not also derive `Debug`, while
+    `PartialEq, Eq, Hash` can optionally be derived alongside `Copy, Clone`):
 
     ```rust
     use simd_tokens::x86::{Avx512f, Avx512vbmi, Avx512vnni};

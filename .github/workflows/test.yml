@@ -46,6 +46,13 @@ jobs:
         fi
     - name: no_std build
       run: cargo build -p simd_tokens --no-default-features --locked
+    - name: 32-bit Arm check
+      run: |
+        rustup target add thumbv7neon-unknown-linux-gnueabihf
+        cargo check -p simd_tokens --target thumbv7neon-unknown-linux-gnueabihf --locked
+        # The Arm target features are only visible to `cfg` on nightly Rust, so
+        # also check the code that is used when NEON is available.
+        RUSTC_BOOTSTRAP=1 cargo check -p simd_tokens --target thumbv7neon-unknown-linux-gnueabihf --locked
 
   lint:
     runs-on: ubuntu-latest

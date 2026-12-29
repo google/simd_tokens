@@ -116,6 +116,13 @@ const FEATURES: &[(&str, &str)] = &[
     ("sve2-sm4", "Sve2Sm4"),
     // go/keep-sorted end
     // LINT.ThenChange(../../simd_tokens/src/features/aarch64.rs:aarch64_features)
+    // 32-bit Arm (note: "dotprod", "i8mm", and "neon" are shared with AArch64)
+    // LINT.IfChange(arm_features)
+    // go/keep-sorted start
+    ("v7", "V7"),
+    ("v8", "V8"),
+    // go/keep-sorted end
+    // LINT.ThenChange(../../simd_tokens/src/features/arm.rs:arm_features)
 ];
 
 /// Derives `SimdToken`, `Has<Feature>`, and `Debug` implementations for a tuple
@@ -169,7 +176,8 @@ fn resolve_field_feature(ty: &syn::Type) -> Result<&'static str, syn::Error> {
                 ty,
                 format!(
                     "#[derive(SimdToken)] does not recognize feature witness type `{ident}`; \
-                     expected a witness type from `simd_tokens::x86` or `simd_tokens::aarch64`"
+                     expected a witness type from `simd_tokens::x86`, `simd_tokens::aarch64` or \
+                     `simd_tokens::arm`"
                 ),
             )
         })
@@ -1541,6 +1549,28 @@ mod tests {
         expect_that!(out, contains_substring("impl :: simd_tokens :: Has < Aes > for FancyNeon"));
         expect_that!(out, contains_substring("impl :: core :: fmt :: Debug for FancyNeon"));
         expect_that!(out, contains_substring("const { & Self ("));
+    }
+
+    #[gtest]
+    fn test_simd_entry_impl_arm_features() {
+        let item = quote! {
+            #[target_feature(enable = "neon,v7,v8")]
+            fn kernel(token: impl SimdToken) {}
+        };
+        let out = simd_entry_impl(quote! {}, item).unwrap().to_string();
+        for witness in ["Neon", "V7", "V8"] {
+            let check =
+                format!(":: Has :: < :: simd_tokens :: features :: {witness} > :: get (& token)");
+            expect_that!(out, contains_substring(check.as_str()));
+        }
+    }
+
+    #[gtest]
+    fn test_derive_arm_token() {
+        let input = quote! { struct ArmNeon(arm::Neon, arm::V7); };
+        let out = derive_simd_token_impl(input).unwrap().to_string();
+        expect_that!(out, contains_substring("Has < arm :: Neon > for ArmNeon"));
+        expect_that!(out, contains_substring("Has < arm :: V7 > for ArmNeon"));
     }
 
     #[gtest]
