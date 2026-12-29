@@ -48,18 +48,27 @@ pub trait Has<T: FeatureWitness> {
 #[doc(hidden)]
 pub trait FeatureWitness: sealed::Sealed {}
 
+/// Implemented by feature witnesses whose CPU feature implies the one witnessed
+/// by `T`, as in `Avx2: Implies<Sse41>`. Not public API; used by
+/// `#[derive(SimdToken)]`.
+#[doc(hidden)]
+pub trait Implies<T: FeatureWitness>: FeatureWitness {
+    fn implied(self) -> T;
+}
+
 mod sealed {
     pub trait Sealed {}
 }
 
 macro_rules! __define_features {
     (
+        module = $module:ident,
         arch_cfg = $arch_cfg:meta,
         detect_macro = $detect_macro:ident,
         features = [
             $(
                 $(#[doc = $doc:expr])*
-                $token_name:ident = $feature_str:tt,
+                $token_name:ident = $feature_str:tt $(implies [$($implied:ident),* $(,)?])?,
             )*
         ]
     ) => {
@@ -69,7 +78,8 @@ macro_rules! __define_features {
             /// # Safety Invariant
             ///
             /// A value of this type may exist at runtime only if the current
-            /// machine supports the corresponding CPU target feature. Outside
+            /// machine supports the corresponding CPU target feature and every
+            /// feature that it implies. Outside
             /// `simd_tokens`, values can only be obtained via [`Self::try_new`]
             /// or extracted from a composite [`SimdToken`](crate::SimdToken) via
             /// [`Has::get`](crate::Has::get).
@@ -91,7 +101,8 @@ macro_rules! __define_features {
                 ///
                 /// # Safety
                 ///
-                /// The corresponding CPU target feature must be available on the current machine.
+                /// The corresponding CPU target feature, and every feature that it implies,
+                /// must be available on the current machine.
                 #[doc(hidden)]
                 #[allow(unsafe_code)]
                 #[inline(always)]
@@ -99,35 +110,101 @@ macro_rules! __define_features {
                     Self(())
                 }
 
-                /// Checks whether this CPU feature is available on the current CPU.
+                /// Checks whether this CPU feature is available on the current CPU, along
+                /// with the features that it implies.
                 ///
                 /// Unlike [`SimdToken::try_new`](crate::SimdToken::try_new), this check is not
                 /// cached per token; compose feature witnesses into a `#[derive(SimdToken)]`
                 /// struct to cache runtime detection.
                 #[inline(always)]
                 pub fn try_new() -> ::core::option::Option<Self> {
+                    (Self::detected() $($(&& $implied::detected())*)?).then_some(Self(()))
+                }
+
+                /// Checks for this feature alone, without the ones that it implies.
+                #[inline(always)]
+                fn detected() -> bool {
                     #[cfg(all($arch_cfg, target_feature = $feature_str))]
                     {
-                        ::core::option::Option::Some(Self(()))
+                        true
                     }
                     #[cfg(all($arch_cfg, not(target_feature = $feature_str)))]
                     {
                         #[cfg(feature = "std")]
                         {
-                            ::std::arch::$detect_macro!($feature_str).then_some(Self(()))
+                            ::std::arch::$detect_macro!($feature_str)
                         }
                         #[cfg(not(feature = "std"))]
                         {
-                            ::core::option::Option::None
+                            false
                         }
                     }
                     #[cfg(not($arch_cfg))]
                     {
-                        ::core::option::Option::None
+                        false
                     }
                 }
             }
+
+            $($(
+                impl $crate::features::Implies<$implied> for $token_name {
+                    #[inline(always)]
+                    fn implied(self) -> $implied {
+                        // Upholds the safety invariant of `$implied`: `self` proves
+                        // this feature and every feature that it implies, because
+                        // `try_new` detects all of them.
+                        $implied(())
+                    }
+                }
+            )*)?
         )*
+
+        // The safety invariant covers *every* implied feature, so a witness must
+        // also list what its implied features imply.
+        const _: () = {
+            enum Index { $($token_name),* }
+            const IMPLIED: &[u128] = &[$(0 $($(| (1 << (Index::$implied as u32)))*)?),*];
+            let _ = [$(Index::$token_name),*];
+            let mut feature = 0;
+            while feature < IMPLIED.len() {
+                let mut other = 0;
+                while other < IMPLIED.len() {
+                    assert!(
+                        (IMPLIED[feature] >> other) & 1 == 0
+                            || IMPLIED[other] & !IMPLIED[feature] == 0,
+                        "`implies` lists must be transitive"
+                    );
+                    other += 1;
+                }
+                feature += 1;
+            }
+        };
+
+        // `simd_tokens_macros` has its own copy of the implied features. Deriving a
+        // token for every witness checks that the two copies agree.
+        #[cfg(test)]
+        mod tests {
+            use googletest::prelude::*;
+
+            fn assert_has<Token: $crate::Has<T>, T: $crate::features::FeatureWitness>() {}
+
+            #[gtest]
+            fn test_derive_proves_exactly_the_implied_features() {
+                $({
+                    // Does not compile if the macro lists a feature that is missing here.
+                    #[derive(Copy, Clone, $crate::SimdToken)]
+                    struct Token($crate::features::$module::$token_name);
+
+                    // Does not compile if a feature listed here is missing in the macro.
+                    $($(assert_has::<Token, $crate::features::$module::$implied>();)*)?
+
+                    expect_eq!(
+                        Token::try_new().is_some(),
+                        $crate::features::$module::$token_name::try_new().is_some()
+                    );
+                })*
+            }
+        }
     };
 }
 

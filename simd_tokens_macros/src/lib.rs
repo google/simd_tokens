@@ -12,115 +12,179 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{Expr, Lit};
 
-/// `(target_feature_name, witness_type_name)`
-const FEATURES: &[(&str, &str)] = &[
-    // x86 / x86_64
+/// `(target_feature_name, witness_type_name, implied_target_features)`
+type Feature = (&'static str, &'static str, &'static [&'static str]);
+
+/// The x86 and x86-64 features.
+///
+/// Implied features mirror the transitive closure of rustc's own implications
+/// (`rustc --print cfg -C target-feature=+avx2`). Soundness does not depend on
+/// them: an entry without a matching `Implies` impl in `simd_tokens` fails to
+/// compile.
+#[rustfmt::skip]
+const X86_FEATURES: &[Feature] = &[
     // LINT.IfChange(x86_features)
     // go/keep-sorted start
-    ("adx", "Adx"),
-    ("aes", "Aes"),
-    ("avx", "Avx"),
-    ("avx2", "Avx2"),
-    ("avx512bf16", "Avx512bf16"),
-    ("avx512bitalg", "Avx512bitalg"),
-    ("avx512bw", "Avx512bw"),
-    ("avx512cd", "Avx512cd"),
-    ("avx512dq", "Avx512dq"),
-    ("avx512f", "Avx512f"),
-    ("avx512fp16", "Avx512fp16"),
-    ("avx512ifma", "Avx512ifma"),
-    ("avx512vbmi", "Avx512vbmi"),
-    ("avx512vbmi2", "Avx512vbmi2"),
-    ("avx512vl", "Avx512vl"),
-    ("avx512vnni", "Avx512vnni"),
-    ("avx512vp2intersect", "Avx512vp2intersect"),
-    ("avx512vpopcntdq", "Avx512vpopcntdq"),
-    ("avxifma", "Avxifma"),
-    ("avxneconvert", "Avxneconvert"),
-    ("avxvnni", "Avxvnni"),
-    ("avxvnniint16", "Avxvnniint16"),
-    ("avxvnniint8", "Avxvnniint8"),
-    ("bmi1", "Bmi1"),
-    ("bmi2", "Bmi2"),
-    ("cmpxchg16b", "Cmpxchg16b"),
-    ("f16c", "F16c"),
-    ("fma", "Fma"),
-    ("fxsr", "Fxsr"),
-    ("gfni", "Gfni"),
-    ("kl", "Kl"),
-    ("lzcnt", "Lzcnt"),
-    ("movbe", "Movbe"),
-    ("pclmulqdq", "Pclmulqdq"),
-    ("popcnt", "Popcnt"),
-    ("rdrand", "Rdrand"),
-    ("rdseed", "Rdseed"),
-    ("sha", "Sha"),
-    ("sha512", "Sha512"),
-    ("sm3", "Sm3"),
-    ("sm4", "Sm4"),
-    ("sse", "Sse"),
-    ("sse2", "Sse2"),
-    ("sse3", "Sse3"),
-    ("sse4.1", "Sse41"),
-    ("sse4.2", "Sse42"),
-    ("sse4a", "Sse4a"),
-    ("ssse3", "Ssse3"),
-    ("tbm", "Tbm"),
-    ("vaes", "Vaes"),
-    ("vpclmulqdq", "Vpclmulqdq"),
-    ("widekl", "Widekl"),
-    ("xsave", "Xsave"),
-    ("xsavec", "Xsavec"),
-    ("xsaveopt", "Xsaveopt"),
-    ("xsaves", "Xsaves"),
+    ("adx", "Adx", &[]),
+    ("aes", "Aes", &["sse", "sse2"]),
+    ("avx", "Avx", &["sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx2", "Avx2", &["avx", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512bf16", "Avx512bf16", &["avx", "avx2", "avx512bw", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512bitalg", "Avx512bitalg", &["avx", "avx2", "avx512bw", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512bw", "Avx512bw", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512cd", "Avx512cd", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512dq", "Avx512dq", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512f", "Avx512f", &["avx", "avx2", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512fp16", "Avx512fp16", &["avx", "avx2", "avx512bw", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512ifma", "Avx512ifma", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vbmi", "Avx512vbmi", &["avx", "avx2", "avx512bw", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vbmi2", "Avx512vbmi2", &["avx", "avx2", "avx512bw", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vl", "Avx512vl", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vnni", "Avx512vnni", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vp2intersect", "Avx512vp2intersect", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avx512vpopcntdq", "Avx512vpopcntdq", &["avx", "avx2", "avx512f", "f16c", "fma", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avxifma", "Avxifma", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avxneconvert", "Avxneconvert", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avxvnni", "Avxvnni", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avxvnniint16", "Avxvnniint16", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("avxvnniint8", "Avxvnniint8", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("bmi1", "Bmi1", &[]),
+    ("bmi2", "Bmi2", &[]),
+    ("cmpxchg16b", "Cmpxchg16b", &[]),
+    ("f16c", "F16c", &["avx", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("fma", "Fma", &["avx", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("fxsr", "Fxsr", &[]),
+    ("gfni", "Gfni", &["sse", "sse2"]),
+    ("kl", "Kl", &["sse", "sse2"]),
+    ("lzcnt", "Lzcnt", &[]),
+    ("movbe", "Movbe", &[]),
+    ("pclmulqdq", "Pclmulqdq", &["sse", "sse2"]),
+    ("popcnt", "Popcnt", &[]),
+    ("rdrand", "Rdrand", &[]),
+    ("rdseed", "Rdseed", &[]),
+    ("sha", "Sha", &["sse", "sse2"]),
+    ("sha512", "Sha512", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("sm3", "Sm3", &["avx", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("sm4", "Sm4", &["avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("sse", "Sse", &[]),
+    ("sse2", "Sse2", &["sse"]),
+    ("sse3", "Sse3", &["sse", "sse2"]),
+    ("sse4.1", "Sse41", &["sse", "sse2", "sse3", "ssse3"]),
+    ("sse4.2", "Sse42", &["sse", "sse2", "sse3", "sse4.1", "ssse3"]),
+    ("sse4a", "Sse4a", &["sse", "sse2", "sse3"]),
+    ("ssse3", "Ssse3", &["sse", "sse2", "sse3"]),
+    ("tbm", "Tbm", &[]),
+    ("vaes", "Vaes", &["aes", "avx", "avx2", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("vpclmulqdq", "Vpclmulqdq", &["avx", "pclmulqdq", "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3"]),
+    ("widekl", "Widekl", &["kl", "sse", "sse2"]),
+    ("xsave", "Xsave", &[]),
+    ("xsavec", "Xsavec", &["xsave"]),
+    ("xsaveopt", "Xsaveopt", &["xsave"]),
+    ("xsaves", "Xsaves", &["xsave"]),
     // go/keep-sorted end
     // LINT.ThenChange(../../simd_tokens/src/features/x86.rs:x86_features)
-    // AArch64 (note: "aes" and "sm4" are shared with x86 and map to
-    // `features::Aes` / `features::Sm4` on both)
+];
+
+/// The AArch64 features. See [`X86_FEATURES`].
+///
+/// `aes` and `sm4` exist on both architectures, with the same witness name.
+#[rustfmt::skip]
+const AARCH64_FEATURES: &[Feature] = &[
     // LINT.IfChange(aarch64_features)
     // go/keep-sorted start
-    ("bf16", "Bf16"),
-    ("bti", "Bti"),
-    ("crc", "Crc"),
-    ("dit", "Dit"),
-    ("dotprod", "Dotprod"),
-    ("dpb", "Dpb"),
-    ("dpb2", "Dpb2"),
-    ("f32mm", "F32mm"),
-    ("f64mm", "F64mm"),
-    ("fcma", "Fcma"),
-    ("fhm", "Fhm"),
-    ("flagm", "Flagm"),
-    ("fp16", "Fp16"),
-    ("frintts", "Frintts"),
-    ("i8mm", "I8mm"),
-    ("jsconv", "Jsconv"),
-    ("lse", "Lse"),
-    ("mte", "Mte"),
-    ("neon", "Neon"),
-    ("paca", "Paca"),
-    ("pacg", "Pacg"),
-    ("rand", "Rand"),
-    ("rcpc", "Rcpc"),
-    ("rcpc2", "Rcpc2"),
-    ("rdm", "Rdm"),
-    ("sb", "Sb"),
-    ("sha2", "Sha2"),
-    ("sha3", "Sha3"),
-    ("ssbs", "Ssbs"),
-    ("sve", "Sve"),
-    ("sve2", "Sve2"),
-    ("sve2-aes", "Sve2Aes"),
-    ("sve2-bitperm", "Sve2Bitperm"),
-    ("sve2-sha3", "Sve2Sha3"),
-    ("sve2-sm4", "Sve2Sm4"),
+    ("aes", "Aes", &["neon"]),
+    ("bf16", "Bf16", &[]),
+    ("bti", "Bti", &[]),
+    ("crc", "Crc", &[]),
+    ("dit", "Dit", &[]),
+    ("dotprod", "Dotprod", &["neon"]),
+    ("dpb", "Dpb", &[]),
+    ("dpb2", "Dpb2", &["dpb"]),
+    ("f32mm", "F32mm", &["fp16", "neon", "sve"]),
+    ("f64mm", "F64mm", &["fp16", "neon", "sve"]),
+    ("fcma", "Fcma", &["neon"]),
+    ("fhm", "Fhm", &["fp16", "neon"]),
+    ("flagm", "Flagm", &[]),
+    ("fp16", "Fp16", &["neon"]),
+    ("frintts", "Frintts", &[]),
+    ("i8mm", "I8mm", &[]),
+    ("jsconv", "Jsconv", &["neon"]),
+    ("lse", "Lse", &[]),
+    ("mte", "Mte", &[]),
+    ("neon", "Neon", &[]),
+    ("paca", "Paca", &[]),
+    ("pacg", "Pacg", &[]),
+    ("rand", "Rand", &[]),
+    ("rcpc", "Rcpc", &[]),
+    ("rcpc2", "Rcpc2", &["rcpc"]),
+    ("rdm", "Rdm", &["neon"]),
+    ("sb", "Sb", &[]),
+    ("sha2", "Sha2", &["neon"]),
+    ("sha3", "Sha3", &["neon", "sha2"]),
+    ("sm4", "Sm4", &["neon"]),
+    ("ssbs", "Ssbs", &[]),
+    ("sve", "Sve", &["fp16", "neon"]),
+    ("sve2", "Sve2", &["fp16", "neon", "sve"]),
+    ("sve2-aes", "Sve2Aes", &["aes", "fp16", "neon", "sve", "sve2"]),
+    ("sve2-bitperm", "Sve2Bitperm", &["fp16", "neon", "sve", "sve2"]),
+    ("sve2-sha3", "Sve2Sha3", &["fp16", "neon", "sha2", "sha3", "sve", "sve2"]),
+    ("sve2-sm4", "Sve2Sm4", &["fp16", "neon", "sm4", "sve", "sve2"]),
     // go/keep-sorted end
     // LINT.ThenChange(../../simd_tokens/src/features/aarch64.rs:aarch64_features)
 ];
 
+/// Iterates over the features of all architectures.
+fn all_features() -> impl Iterator<Item = &'static Feature> {
+    X86_FEATURES.iter().chain(AARCH64_FEATURES)
+}
+
+/// Returns the features that `explicit` implies according to `table`, without
+/// the ones that `explicit` already lists.
+fn implied_features(
+    table: &[Feature],
+    explicit: &std::collections::BTreeSet<&'static str>,
+) -> std::collections::BTreeSet<&'static str> {
+    table
+        .iter()
+        .filter(|(feature, ..)| explicit.contains(feature))
+        .flat_map(|(.., implied)| implied.iter().copied())
+        .filter(|feature| !explicit.contains(feature))
+        .collect()
+}
+
+/// Returns the `simd_tokens` module that a token's fields come from, and its
+/// features.
+///
+/// `aes` and `sm4` exist on both architectures and imply different features on
+/// each. A token with only such fields needs a qualified path (`x86::Aes`);
+/// otherwise this returns `None` and the token proves just the listed features.
+fn token_architecture(
+    field_tys: &[&syn::Type],
+    features: &std::collections::BTreeSet<&'static str>,
+) -> Option<(&'static str, &'static [Feature])> {
+    let modules = [("x86", X86_FEATURES), ("aarch64", AARCH64_FEATURES)];
+    let qualified_with = |ty: &syn::Type, module: &str| {
+        let syn::Type::Path(path) = ty else { return false };
+        path.path.segments.iter().rev().nth(1).is_some_and(|segment| segment.ident == module)
+    };
+    let mut candidates = modules.into_iter().filter(|(module, table)| {
+        features.iter().all(|feature| table.iter().any(|(f, ..)| f == feature))
+            && !modules.iter().any(|(other, _)| {
+                other != module && field_tys.iter().any(|ty| qualified_with(ty, other))
+            })
+    });
+    let found = candidates.next()?;
+    candidates.next().is_none().then_some(found)
+}
+
 /// Derives `SimdToken`, `Has<Feature>`, and `Debug` implementations for a tuple
 /// struct of feature witness types (such as `x86::Avx2`, `aarch64::Neon`,
 /// `aarch64::Aes`).
+///
+/// The token also implements `Has<Feature>` for every feature that its fields
+/// imply, so `struct MyToken(x86::Avx2)` can be passed to an `sse4.1` kernel.
+/// `Aes` and `Sm4` exist on both x86 and AArch64, so a token with only those
+/// fields must write them as `x86::Aes` or `aarch64::Aes` to get this.
 ///
 /// Combine with `#[derive(Copy, Clone, SimdToken)]`. Works in
 /// `#![forbid(unsafe_code)]` crates.
@@ -160,10 +224,9 @@ fn resolve_field_feature(ty: &syn::Type) -> Result<&'static str, syn::Error> {
         ));
     }
     let ident = segment.ident.to_string();
-    FEATURES
-        .iter()
-        .find(|(_, witness_name)| *witness_name == ident)
-        .map(|(feature_str, _)| *feature_str)
+    all_features()
+        .find(|(_, witness_name, _)| *witness_name == ident)
+        .map(|(feature_str, ..)| *feature_str)
         .ok_or_else(|| {
             syn::Error::new_spanned(
                 ty,
@@ -232,6 +295,35 @@ fn derive_simd_token_impl(
                 }
             }
         });
+    }
+
+    // Features implied by the listed ones. `Implies` is only implemented inside
+    // `simd_tokens`, so this needs no `unsafe` here.
+    if let Some((module, table)) = token_architecture(&field_tys, &seen_features) {
+        let module = format_ident!("{module}");
+        for implied in implied_features(table, &seen_features) {
+            let field = feature_strs
+                .iter()
+                .position(|feature| {
+                    table.iter().any(|(f, _, implies)| f == feature && implies.contains(&implied))
+                })
+                .expect("implied features come from one of the listed features");
+            let index = syn::Index::from(field);
+            let witness = feature_to_witness(implied).expect("implied features are listed too");
+            let ty = quote! { ::simd_tokens::#module::#witness };
+            // Spanned so that errors point at the field, as for `has_trait` above.
+            let implied = quote_spanned! {field_tys[field].span()=>
+                ::simd_tokens::features::Implies::<#ty>::implied
+            };
+            feature_impls.push(quote! {
+                impl ::simd_tokens::Has<#ty> for #name {
+                    #[inline(always)]
+                    fn get(&self) -> #ty {
+                        #implied(self.#index)
+                    }
+                }
+            });
+        }
     }
 
     Ok(quote! {
@@ -329,7 +421,7 @@ fn derive_simd_token_impl(
 
 /// Maps a single feature string to its witness struct identifier in `simd_tokens::features`.
 fn feature_to_witness(feature: &str) -> Option<syn::Ident> {
-    let (_, witness_name) = FEATURES.iter().find(|(f, _)| *f == feature)?;
+    let (_, witness_name, _) = all_features().find(|(f, ..)| *f == feature)?;
     Some(format_ident!("{witness_name}"))
 }
 
@@ -1541,6 +1633,55 @@ mod tests {
         expect_that!(out, contains_substring("impl :: simd_tokens :: Has < Aes > for FancyNeon"));
         expect_that!(out, contains_substring("impl :: core :: fmt :: Debug for FancyNeon"));
         expect_that!(out, contains_substring("const { & Self ("));
+    }
+
+    #[gtest]
+    fn test_implied_feature_tables_are_closed_and_known() {
+        for table in [X86_FEATURES, AARCH64_FEATURES] {
+            for (feature, _, implied) in table {
+                let explicit = std::collections::BTreeSet::from([*feature]);
+                let direct = implied_features(table, &explicit);
+                for implied_feature in *implied {
+                    expect_true!(table.iter().any(|(f, ..)| f == implied_feature));
+                    // Transitive: implications of implications are listed too.
+                    for (.., nested) in table.iter().filter(|(f, ..)| f == implied_feature) {
+                        expect_true!(nested.iter().all(|f| direct.contains(f)), "{feature}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_shared_features_have_same_witness_name() {
+        for (feature, witness, _) in X86_FEATURES {
+            for (_, other, _) in AARCH64_FEATURES.iter().filter(|(f, ..)| f == feature) {
+                expect_eq!(witness, other);
+            }
+        }
+    }
+
+    #[gtest]
+    fn test_derive_implied_features_follow_token_architecture() {
+        // `aes` exists on both architectures, but `Neon` pins this to AArch64.
+        let out = derive_simd_token_impl(quote! { struct Tok(Neon, Aes); }).unwrap().to_string();
+        expect_that!(out, not(contains_substring(":: x86 ::")));
+        let out = derive_simd_token_impl(quote! { struct Tok(x86::Aes); }).unwrap().to_string();
+        expect_that!(out, contains_substring(":: simd_tokens :: x86 :: Sse2"));
+        let out = derive_simd_token_impl(quote! { struct Tok(aarch64::Aes); }).unwrap().to_string();
+        expect_that!(out, contains_substring(":: simd_tokens :: aarch64 :: Neon"));
+        // An unqualified `Aes` on its own is ambiguous, so nothing is implied.
+        let out = derive_simd_token_impl(quote! { struct Tok(Aes); }).unwrap().to_string();
+        expect_that!(out, not(contains_substring("Implies")));
+    }
+
+    #[gtest]
+    fn test_derive_emits_implied_features_once() {
+        let input = quote! { struct Tok(Avx2, Sse2); };
+        let out = derive_simd_token_impl(input).unwrap().to_string();
+        expect_that!(out, contains_substring("Has < :: simd_tokens :: x86 :: Sse41 > for Tok"));
+        // `Sse2` is listed as a field, so it must not get a second impl.
+        expect_that!(out, not(contains_substring("Has < :: simd_tokens :: x86 :: Sse2 > for Tok")));
     }
 
     #[gtest]

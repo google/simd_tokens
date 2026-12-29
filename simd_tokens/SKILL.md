@@ -304,11 +304,12 @@ based on whether the helper calls SIMD intrinsics:
 -   **Custom tokens**: Individual feature witness types live in
     `simd_tokens::x86` and `simd_tokens::aarch64` (e.g. `x86::Avx512vbmi`,
     `aarch64::Sha3`). For combinations not covered by predefined tiers, derive
-    `SimdToken` on a tuple struct without `unsafe` (include every feature listed
-    in `#[target_feature(enable = "...")]`, as implied features are not expanded
-    automatically; `#[derive(SimdToken)]` implements `Debug` automatically, so
-    do not also derive `Debug`, while `PartialEq, Eq, Hash` can optionally be
-    derived alongside `Copy, Clone`):
+    `SimdToken` on a tuple struct without `unsafe` (features that `rustc` treats
+    as implied are included, so `Avx2` also covers `sse4.1`, but `avx2` does not
+    cover `fma`; write `x86::Aes`, not `Aes`, in tokens with only `Aes` or `Sm4`
+    fields; `#[derive(SimdToken)]` implements `Debug` automatically, so do not
+    also derive `Debug`, while `PartialEq, Eq, Hash` can optionally be derived
+    alongside `Copy, Clone`):
 
     ```rust
     use simd_tokens::x86::{Avx512f, Avx512vbmi, Avx512vnni};

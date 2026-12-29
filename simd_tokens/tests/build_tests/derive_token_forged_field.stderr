@@ -24,3 +24,253 @@ note: required by a bound in `Has`
    |
    | pub trait Has<T: FeatureWitness> {
    |                  ^^^^^^^^^^^^^^ required by this bound in `Has`
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Avx>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Avx>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+             Avx512ifma
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Avx2>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Avx2>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+             Avx512ifma
+             Avx512vbmi
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<F16c>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<F16c>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+             Avx512ifma
+             Avx512vbmi
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Fma>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Fma>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+             Avx512ifma
+             Avx512vbmi
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Sse>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Sse>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Sse2>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Sse2>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Sse3>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Sse3>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Sse41>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Sse41>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Sse42>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Sse42>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Avx512f: simd_tokens::features::Implies<Ssse3>` is not satisfied
+  --> tests/build_tests/derive_token_forged_field.rs:29:23
+   |
+29 | #[derive(Copy, Clone, SimdToken)]
+   |                       ^^^^^^^^^ unsatisfied trait bound
+30 | struct ForgedToken(Avx512f);
+   |                    ------- required by a bound introduced by this call
+   |
+help: the trait `simd_tokens::features::Implies<Ssse3>` is not implemented for `Avx512f`
+  --> tests/build_tests/derive_token_forged_field.rs:17:1
+   |
+17 | struct Avx512f;
+   | ^^^^^^^^^^^^^^
+   = help: the following other types implement trait `simd_tokens::features::Implies<T>`:
+             Avx
+             Avx2
+             Avx512bf16
+             Avx512bitalg
+             Avx512bw
+             Avx512cd
+             Avx512dq
+             Avx512fp16
+           and $N others
+   = note: this error originates in the derive macro `SimdToken` (in Nightly builds, run with -Z macro-backtrace for more info)
